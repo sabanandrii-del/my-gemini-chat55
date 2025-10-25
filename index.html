@@ -1,0 +1,326 @@
+<style>
+/* --- Стилі для Telegram-подібного чат-віджету --- */
+.telegram-chat-widget {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  width: 100%;
+  max-width: 450px;
+  background-color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 20px auto;
+  border: 1px solid #e0e0e0;
+}
+.telegram-chat-widget .chat-header {
+  background-color: #527da3; /* Колір шапки */
+  color: white;
+  padding: 12px 18px;
+  text-align: center;
+  border-bottom: 1px solid #4a7194;
+}
+.telegram-chat-widget .chat-header h1 {
+  margin: 0;
+  font-size: 1em;
+  line-height: 1.3;
+  font-weight: 600;
+}
+.telegram-chat-widget .chat-body {
+  padding: 15px;
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background-color: #f0f0f0;
+  min-height: 150px; /* Збільшено */
+  overflow-y: auto; /* Додано прокрутку */
+}
+.telegram-chat-widget .message {
+  padding: 8px 12px;
+  border-radius: 18px;
+  max-width: 85%;
+  word-wrap: break-word;
+  line-height: 1.4;
+  font-size: 0.95em;
+  border: 1px solid transparent;
+}
+.telegram-chat-widget .message.incoming {
+  background-color: #ffffff;
+  border-bottom-left-radius: 4px;
+  align-self: flex-start;
+  color: #333;
+  border-color: #e8e8e8;
+}
+.telegram-chat-widget .message.outgoing {
+  background-color: #e1ffc7;
+  border-bottom-right-radius: 4px;
+  align-self: flex-end;
+  color: #333;
+  border-color: #d1f7b4;
+  margin-bottom: 5px;
+}
+.telegram-chat-widget .message.error {
+  background-color: #ffebee;
+  color: #c62828;
+  border-color: #e57373;
+  align-self: flex-start;
+  max-width: 95%;
+  border-radius: 8px;
+}
+/* СТИЛЬ ДЛЯ ІНДИКАТОРА ЗАВАНТАЖЕННЯ */
+.telegram-chat-widget .message.loading {
+    padding-right: 25px; /* Залишити місце для анімації */
+    font-style: italic;
+    color: #666;
+    position: relative;
+}
+.telegram-chat-widget .message.loading::after {
+    content: '';
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border: 1px solid #ccc;
+    border-radius: 50%;
+    border-top-color: #527da3; /* Колір анімації */
+    animation: spin 0.6s linear infinite;
+}
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+/* КІНЕЦЬ СТИЛЮ ДЛЯ ІНДИКАТОРА */
+.telegram-chat-widget .input-area {
+  display: flex;
+  align-items: flex-end;
+  padding: 8px 12px;
+  border-top: 1px solid #e0e0e0;
+  background-color: #f9f9f9;
+}
+.telegram-chat-widget #chatMessageInput {
+  flex-grow: 1;
+  border: 1px solid #ccc;
+  border-radius: 18px;
+  padding: 8px 15px;
+  font-size: 0.95em;
+  font-family: inherit;
+  resize: none;
+  min-height: 18px;
+  line-height: 1.4;
+  margin-right: 8px;
+  box-sizing: border-box;
+  max-height: 100px;
+  overflow-y: auto;
+}
+.telegram-chat-widget .input-area button {
+  background-color: #527da3;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  transition: background-color 0.2s ease;
+  flex-shrink: 0;
+}
+.telegram-chat-widget .input-area button:hover {
+  background-color: #436a8d;
+}
+.telegram-chat-widget .input-area button:disabled {
+    background-color: #a0b3c7;
+    cursor: not-allowed;
+}
+.telegram-chat-widget .input-area button::before {
+  content: '➤';
+  font-size: 16px;
+  line-height: 1;
+  transform: rotate(-35deg) translateY(1px) translateX(1px);
+}
+.telegram-chat-widget .input-area button span {
+    display: none;
+}
+</style>
+
+<div class="telegram-chat-widget">
+  <div class="chat-header">
+    <h1>Помічник інженера <br> з охорони праці</h1>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <p class="message incoming">Вітаю! Я Ваш помічник з охорони праці. Поставте своє запитання, і я відповім стисло та професійно.</p>
+  </div>
+  <div class="input-area">
+    <textarea id="chatMessageInput" placeholder="Введіть ваше запитання..." rows="1"></textarea>
+    <button id="chatSendButton" onclick="sendMessage()"><span>Запитати</span></button>
+  </div>
+</div>
+
+<script>
+  const chatMessageInput = document.getElementById('chatMessageInput');
+  const chatBody = document.getElementById('chatBody');
+  const chatSendButton = document.getElementById('chatSendButton');
+
+  // --- Конфігурація Gemini ---
+  const geminiConfigurations = [
+    {
+      model: "gemini-1.5-flash", // Рекомендована модель для швидких чатів
+      description: "Спеціалізований помічник з охорони праці на базі Gemini",
+      // Можна посилити інструкції, щоб обмежити відповіді:
+      instructions: "Ти висококваліфікований фахівець з охорони праці в Україні. Відповідай виключно на запитання, що стосуються норм та правил охорони праці. Відповідь має бути максимально стислою, професійною та лише українською мовою. Не надавай порад з медицини чи права, якщо це не стосується прямої відповідальності інженера з ОП.",
+      generationConfig: {
+          temperature: 0.5, // Знижено, щоб зробити відповіді більш фактичними
+          maxOutputTokens: 500, // Обмеження довжини відповіді
+      },
+      safetySettings: [
+           { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+           { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+           { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+           { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }
+      ]
+    }
+  ];
+  const selectedAssistant = geminiConfigurations[0];
+
+  // =================================================================
+  // !!! КРИТИЧНО ВАЖЛИВО: ЗАМІНІТЬ ЦЕ НА ВАШ СПРАВЖНІЙ API КЛЮЧ !!!
+  // БЕЗПЕЧНІШЕ ЗБЕРІГАТИ ЙОГО НА СЕРВЕРІ (наприклад, Cloud Function),
+  // АЛЕ ДЛЯ ПРОСТОГО ВБУДОВУВАННЯ ЙОГО ДОДАЮТЬ ТУТ (НА ВАШ РИЗИК).
+  // =================================================================
+  const googleApiKey = "AIzaSyBp8HP9uTs8KDscQ98G3HC2ElzLhptLEzo"; 
+  // Приклад формату: AIzaSy... (Але ви повинні отримати свій)
+  // =================================================================
+
+  // --- Функція для додавання повідомлення у чат ---
+  function addMessageToChat(text, type) {
+      const messageElement = document.createElement('p');
+      messageElement.textContent = text;
+      messageElement.className = `message ${type}`;
+      chatBody.appendChild(messageElement);
+      chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  // --- Функція відправки повідомлення до Gemini API ---
+  async function sendMessage() {
+    const userMessage = chatMessageInput.value.trim();
+
+    if (!userMessage) {
+        // Уникаємо повторення повідомлення про помилку
+        const lastMessage = chatBody.lastElementChild;
+        if (!lastMessage || !lastMessage.classList.contains('error')) {
+           addMessageToChat('Будь ласка, введіть ваше запитання!', 'error');
+        }
+        return;
+    }
+
+    addMessageToChat(userMessage, 'outgoing');
+    chatMessageInput.value = '';
+    autoResizeChatTextarea(chatMessageInput);
+
+    // Показати індикатор завантаження
+    addMessageToChat("Очікуйте...", 'incoming loading'); 
+
+    chatSendButton.disabled = true;
+    chatMessageInput.disabled = true;
+    
+    // Перевірка ключа
+    if (googleApiKey.includes("AIzaSyBp8HP9uTs8KDscQ98G3HC2ElzLhptLEzo")) {
+        // Видалити повідомлення "Очікуйте..."
+        const loadingMsg = chatBody.querySelector('.loading');
+        if (loadingMsg) loadingMsg.remove();
+        addMessageToChat("Помилка: Необхідно замінити 'AIzaSyBp8HP9uTs8KDscQ98G3HC2ElzLhptLEzo...' на Ваш дійсний ключ.", 'error');
+        chatSendButton.disabled = false;
+        chatMessageInput.disabled = false;
+        return;
+    }
+
+
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${selectedAssistant.model}:generateContent?key=${googleApiKey}`;
+
+    try {
+        const requestBody = {
+            contents: [
+                {
+                    role: "user",
+                    // Надсилаємо інструкції разом із запитом, щоб кожного разу задавати контекст
+                    parts: [{
+                        text: `${selectedAssistant.instructions}\n\nЗапитання користувача: ${userMessage}`
+                    }]
+                }
+            ],
+            generationConfig: selectedAssistant.generationConfig,
+            safetySettings: selectedAssistant.safetySettings
+        };
+
+        const response = await fetch(apiUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody)
+        });
+
+        // Видалити повідомлення "Очікуйте..."
+        const loadingMsg = chatBody.querySelector('.loading');
+        if (loadingMsg) loadingMsg.remove();
+
+        const data = await response.json();
+        let geminiResponseText;
+
+        if (!response.ok) {
+            geminiResponseText = `Помилка API: ${data?.error?.message || response.statusText}. Можливо, ключ недійсний або перевищено ліміт.`;
+            addMessageToChat(geminiResponseText, 'error');
+        } else {
+            geminiResponseText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (geminiResponseText) {
+                addMessageToChat(geminiResponseText.trim(), 'incoming');
+            } else {
+                 // Перевірка блокування моделі
+                 const blockReason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason;
+                 addMessageToChat(`Не вдалося отримати відповідь. Можливо, модель заблокувала запит (Причина: ${blockReason || 'Невідома'}).`, 'error');
+            }
+        }
+
+    } catch (error) {
+        console.error("Помилка під час виклику Gemini API:", error);
+        addMessageToChat("Сталася технічна помилка. Спробуйте пізніше.", 'error');
+        // Видалити повідомлення "Очікуйте...", якщо воно ще є
+        const loadingMsg = chatBody.querySelector('.loading');
+        if (loadingMsg) loadingMsg.remove();
+    } finally {
+        chatSendButton.disabled = false;
+        chatMessageInput.disabled = false;
+        chatMessageInput.focus();
+    }
+  }
+
+  // --- Допоміжна функція для авто-ресайзу поля вводу ---
+  function autoResizeChatTextarea(element) {
+    if (!element) return;
+    element.style.height = 'auto';
+    let newHeight = element.scrollHeight;
+    const maxHeight = 100;
+    element.style.height = Math.min(newHeight, maxHeight) + 'px';
+    element.style.overflowY = (newHeight > maxHeight) ? 'scroll' : 'hidden';
+  }
+
+  // --- Додавання слухачів подій ---
+  if (chatMessageInput) {
+    chatMessageInput.addEventListener('input', () => autoResizeChatTextarea(chatMessageInput));
+    chatMessageInput.addEventListener('keydown', function(event) {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        if (!chatSendButton.disabled) {
+           sendMessage();
+        }
+      }
+    });
+    // Запускаємо ресайз при завантаженні
+    window.addEventListener('load', () => autoResizeChatTextarea(chatMessageInput));
+    // Запускаємо фокусування після завантаження
+    window.addEventListener('load', () => chatMessageInput.focus());
+  }
+
+</script>
